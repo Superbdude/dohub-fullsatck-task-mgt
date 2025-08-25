@@ -15,8 +15,8 @@ const getTasks = async (req, res, next) => {
       sortOrder = 'desc'
     } = req.query;
 
-    // Build filter object
-    const filter = {};
+    // Build filter object - only show tasks for the authenticated user
+    const filter = { user: req.user._id };
 
     // Text search across multiple fields
     if (searchText) {
@@ -90,7 +90,7 @@ const getTasks = async (req, res, next) => {
 // Get single task
 const getTask = async (req, res, next) => {
   try {
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne({ _id: req.params.id, user: req.user._id });
     
     if (!task) {
       return res.status(404).json({
@@ -125,6 +125,7 @@ const createTask = async (req, res, next) => {
 
     const taskData = {
       ...req.body,
+      user: req.user._id, // Add user reference
       // Ensure required fields with proper handling
       title: (req.body.title && req.body.title.trim()) ? req.body.title.trim() : req.body.text.substring(0, 100),
       text: req.body.text.trim(),
@@ -170,8 +171,8 @@ const createTask = async (req, res, next) => {
 // Update task
 const updateTask = async (req, res, next) => {
   try {
-    const task = await Task.findByIdAndUpdate(
-      req.params.id,
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.id, user: req.user._id },
       req.body,
       {
         new: true,
@@ -198,7 +199,7 @@ const updateTask = async (req, res, next) => {
 // Delete task
 const deleteTask = async (req, res, next) => {
   try {
-    const task = await Task.findByIdAndDelete(req.params.id);
+    const task = await Task.findOneAndDelete({ _id: req.params.id, user: req.user._id });
 
     if (!task) {
       return res.status(404).json({

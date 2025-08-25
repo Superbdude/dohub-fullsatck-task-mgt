@@ -1,7 +1,21 @@
 import { motion } from "framer-motion"
+import { LogoutButton } from "./LogoutButton"
+import AuthService from "@/services/auth"
+import { useEffect, useState } from "react"
+import { User } from "@/types/auth"
 import { ThemeToggle } from "./ThemeToggle"
 
 export function Header() {
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
+    // Check if user is authenticated and get user info
+    const authState = AuthService.getAuthState()
+    if (authState.isAuthenticated) {
+      setUser(authState.user)
+    }
+  }, [])
+
   return (
     <motion.header
       className="flex items-center justify-between p-6 bg-surface-elevated border-b border-border"
@@ -32,7 +46,10 @@ export function Header() {
         </div>
       </motion.div>
       
-      <ThemeToggle />
+      <div className="flex items-center gap-4">
+        {user && <LogoutButton user={user} />}
+        <ThemeToggle />
+      </div>
     </motion.header>
   )
 }

@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '@/config/environment';
 import { Task, CreateTaskRequest, UpdateTaskRequest, TaskStats } from '@/types/task';
+import AuthService from './auth';
 
 class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -23,7 +24,11 @@ const handleResponse = async (response: Response) => {
 
 const apiClient = {
   async get<T>(url: string): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`);
+    const response = await fetch(`${API_BASE_URL}${url}`, {
+      headers: {
+        ...AuthService.getAuthHeaders(),
+      },
+    });
     return handleResponse(response);
   },
 
@@ -32,6 +37,7 @@ const apiClient = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...AuthService.getAuthHeaders(),
       },
       body: data ? JSON.stringify(data) : undefined,
     });
@@ -43,6 +49,7 @@ const apiClient = {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
+        ...AuthService.getAuthHeaders(),
       },
       body: data ? JSON.stringify(data) : undefined,
     });
@@ -52,6 +59,9 @@ const apiClient = {
   async delete<T>(url: string): Promise<T> {
     const response = await fetch(`${API_BASE_URL}${url}`, {
       method: 'DELETE',
+      headers: {
+        ...AuthService.getAuthHeaders(),
+      },
     });
     return handleResponse(response);
   },

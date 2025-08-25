@@ -1,0 +1,15 @@
+# Render configuration for doHub backend
+services:
+  - type: web
+    name: dohub-backend
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        fromGroup: dohub-backend
+    healthCheckPath: /api/health
+    autoDeploy: true

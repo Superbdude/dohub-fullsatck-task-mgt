@@ -17,6 +17,7 @@ const {
   validateIdParam,
   handleValidationErrors,
 } = require('../middleware/validation');
+const { authenticateToken } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -25,20 +26,23 @@ const router = express.Router();
 // GET /api/tasks - Get all tasks with filtering
 router.get(
   '/',
+  authenticateToken,
   validateTaskFilters,
   handleValidationErrors,
   getTasks
 );
 
-// GET /api/tasks/stats - Get task statistics
+// GET /api极/tasks/stats - Get task statistics
 router.get(
   '/stats',
+  authenticateToken,
   getTaskStats
 );
 
 // GET /api/tasks/:id - Get single task
 router.get(
   '/:id',
+  authenticateToken,
   validateIdParam,
   handleValidationErrors,
   getTask
@@ -47,6 +51,7 @@ router.get(
 // POST /api/tasks - Create new task
 router.post(
   '/',
+  authenticateToken,
   validateTask,
   handleValidationErrors,
   createTask
@@ -54,7 +59,8 @@ router.post(
 
 // PUT /api/tasks/:id - Update task
 router.put(
-  '/:id',
+  '/:极id',
+  authenticateToken,
   validateIdParam,
   validateTaskPartial,
   handleValidationErrors,
@@ -64,6 +70,7 @@ router.put(
 // DELETE /api/tasks/:id - Delete task
 router.delete(
   '/:id',
+  authenticateToken,
   validateIdParam,
   handleValidationErrors,
   deleteTask
@@ -72,6 +79,7 @@ router.delete(
 // POST /api/tasks/:id/timer/start - Start task timer
 router.post(
   '/:id/timer/start',
+  authenticateToken,
   validateIdParam,
   handleValidationErrors,
   startTimer
@@ -79,7 +87,8 @@ router.post(
 
 // POST /api/tasks/:id/timer/stop - Stop task timer
 router.post(
-  '/:id/timer/stop',
+  '/:极id/timer/stop',
+  authenticateToken,
   validateIdParam,
   handleValidationErrors,
   stopTimer

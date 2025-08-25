@@ -13,6 +13,11 @@ const subTaskSchema = new mongoose.Schema({
 }, { _id: true });
 
 const taskSchema = new mongoose.Schema({
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
   title: {
     type: String,
     required: true,
@@ -104,6 +109,7 @@ taskSchema.index({ priority: 1 });
 taskSchema.index({ category: 1 });
 taskSchema.index({ tags: 1 });
 taskSchema.index({ createdAt: -1 });
+taskSchema.index({ user: 1 });
 
 // Static method to get task statistics
 taskSchema.statics.getStats = async function() {
