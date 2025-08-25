@@ -1,0 +1,42 @@
+const mongoose = require('mongoose');
+const config = require('./environment');
+
+const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(
+      config.isDevelopment ? config.mongodb.uri : config.mongodb.testUri,
+      {
+        useNewUrlParser: true,
+        useUnifiedTopology: true,
+      }
+    );
+
+    console.log(`MongoDB Connected: ${conn.connection.host}`);
+    console.log(`Database: ${conn.connection.db.databaseName}`);
+    
+    return conn;
+  } catch (error) {
+    console.error('Error connecting to MongoDB:', error);
+    process.exit(1);
+  }
+};
+
+const disconnectDB = async () => {
+  try {
+    await mongoose.disconnect();
+    console.log('MongoDB disconnected');
+  } catch (error) {
+    console.error('Error disconnecting from MongoDB:', error);
+  }
+};
+
+const isConnected = () => {
+  return mongoose.connection.readyState === 1;
+};
+
+module.exports = {
+  connectDB,
+  disconnectDB,
+  isConnected,
+  mongoose,
+};
