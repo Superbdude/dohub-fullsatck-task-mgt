@@ -14,23 +14,12 @@ const config = {
   
   // CORS configuration
   cors: {
-    origin: function(origin, callback) {
-      // Allow requests with no origin (like mobile apps, Postman, etc.)
-      if (!origin) return callback(null, true);
-      
-      const allowedOrigins = [
-        process.env.FRONTEND_URL || 'http://localhost:5173',
-        'https://dohub-mgt.web.app',
-        'http://localhost:5173',
-        'http://localhost:5174'
-      ].filter(Boolean);
-      
-      if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes('*')) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
-      }
-    },
+    origin: [
+      process.env.FRONTEND_URL || 'http://localhost:5173',
+      'https://dohub-mgt.web.app',
+      'http://localhost:5173',
+      'http://localhost:5174'
+    ].filter(Boolean),
     credentials: true,
   },
   

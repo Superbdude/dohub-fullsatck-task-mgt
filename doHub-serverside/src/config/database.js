@@ -4,7 +4,7 @@ const config = require('./environment');
 const connectDB = async () => {
   try {
     const conn = await mongoose.connect(
-      config.isDevelopment ? config.mongodb.uri : config.mongodb.testUri,
+      config.isDevelopment ? config.mongodb.testUri : config.mongodb.uri,
       {
         useNewUrlParser: true,
         useUnifiedTopology: true,

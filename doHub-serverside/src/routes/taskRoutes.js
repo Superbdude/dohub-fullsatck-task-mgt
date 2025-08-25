@@ -59,7 +59,7 @@ router.post(
 
 // PUT /api/tasks/:id - Update task
 router.put(
-  '/:极id',
+  '/:id',
   authenticateToken,
   validateIdParam,
   validateTaskPartial,
@@ -87,7 +87,7 @@ router.post(
 
 // POST /api/tasks/:id/timer/stop - Stop task timer
 router.post(
-  '/:极id/timer/stop',
+  '/:id/timer/stop',
   authenticateToken,
   validateIdParam,
   handleValidationErrors,
