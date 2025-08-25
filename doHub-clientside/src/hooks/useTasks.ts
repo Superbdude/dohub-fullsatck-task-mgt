@@ -6,16 +6,31 @@ import { useToast } from '@/hooks/use-toast';
 export const useTasks = (filters?: { search?: string; priority?: string; category?: string; status?: string; tags?: string[] }) => {
   return useQuery({
     queryKey: ['tasks', filters],
-    queryFn: () => taskService.getTasks(filters),
-    select: (data: unknown) => {
-      // Handle the actual API response format - object with data property
-      if (data && typeof data === 'object' && 'data' in data && Array.isArray((data as any).data)) {
-        return (data as any).data;
+    queryFn: async () => {
+      try {
+        const data = await taskService.getTasks(filters);
+        // Handle the actual API response format - object with data property
+        if (data && typeof data === 'object' && 'data' in data && Array.isArray((data as any).data)) {
+          return (data as any).data;
+        }
+        return data as any;
+      } catch (error) {
+        console.error('Error fetching tasks:', error);
+        throw error;
       }
-      // Fallback to empty array
-      console.warn('Unexpected API response format:', data);
-      return [];
-    }
+    },
+    retry: (failureCount, error) => {
+      // Don't retry on client errors (4xx)
+      if (error instanceof Error && 'status' in error && (error as any).status >= 400 && (error as any).status < 500) {
+        return false;
+      }
+      // Retry up to 3 times for network errors
+      return failureCount < 3;
+    },
+    staleTime: 30000, // 30 seconds
+    gcTime: 5 * 60 * 1000, // 5 minutes
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: true,
   });
 };
 

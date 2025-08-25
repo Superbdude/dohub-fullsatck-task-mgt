@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Header } from "@/components/Header"
 import { Footer } from "@/components/Footer"
@@ -28,6 +28,7 @@ import {
   useClearAllTasks
 } from "@/hooks/useTasks"
 import { EditTaskDialog } from "@/components/EditTaskDialog"
+import { BrowserCompatibility } from "@/components/BrowserCompatibility"
 
 const EnhancedIndex = () => {
   const { data: tasks = [], isLoading, error } = useTasks()
@@ -197,11 +198,64 @@ const EnhancedIndex = () => {
     return { total, completed, pending, overdue }
   }, [tasks])
 
+  // Handle offline state
+  const [isOnline, setIsOnline] = useState(true);
+  
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Header />
       
-      <motion.main 
+      {/* Browser compatibility check */}
+      <BrowserCompatibility />
+      
+      {/* Offline indicator */}
+      {!isOnline && (
+        <motion.div
+          className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4"
+          initial={{ y: -50, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <p className="text-sm font-medium">
+            ⚠️ You are currently offline. Some features may be limited.
+          </p>
+        </motion.div>
+      )}
+
+      {/* Error boundary for task operations */}
+      {error && (
+        <motion.div
+          className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4"
+          initial={{ y: -50, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <p className="text-sm font-medium">
+            ❌ Failed to load tasks. {error.message || 'Please try refreshing the page.'}
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-2 px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700"
+          >
+            Refresh Page
+          </button>
+        </motion.div>
+      )}
+
+      <motion.main
         className="flex-1 max-w-6xl mx-auto w-full px-4 py-8 space-y-6"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -228,9 +282,17 @@ const EnhancedIndex = () => {
           </TabsList>
 
           <TabsContent value="tasks" className="space-y-6">
+            {/* Loading state */}
+            {isLoading && (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto"></div>
+                <p className="text-muted-foreground mt-2">Loading tasks...</p>
+              </div>
+            )}
+
             {/* Search and Filters */}
-            {tasks.length > 0 && (
-              <TaskSearch 
+            {tasks && tasks.length > 0 && (
+              <TaskSearch
                 onFilterChange={setFilters}
                 tasks={tasks}
               />
@@ -252,35 +314,39 @@ const EnhancedIndex = () => {
 
             {/* Task List */}
             <div className="min-h-[400px]">
-              {filteredTasks.length === 0 && tasks.length > 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground">No tasks match your current filters.</p>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setFilters({ searchText: '', tags: [] })}
-                    className="mt-2"
-                  >
-                    Clear Filters
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <AnimatePresence mode="popLayout">
-                    {filteredTasks.map((task) => (
-                      <EnhancedTaskItem
-                        key={task.id}
-                        task={task}
-                        onToggle={toggleTask}
-                        onDelete={deleteTask}
-                        onStartTimer={startTimer}
-                        onStopTimer={stopTimer}
-                        onEdit={editTask}
-                      />
-                    ))}
-                  </AnimatePresence>
-                  
-                  {filteredTasks.length === 0 && tasks.length === 0 && <EmptyState />}
-                </div>
+              {!isLoading && !error && (
+                <>
+                  {filteredTasks.length === 0 && tasks.length > 0 ? (
+                    <div className="text-center py-12">
+                      <p className="text-muted-foreground">No tasks match your current filters.</p>
+                      <Button
+                        variant="outline"
+                        onClick={() => setFilters({ searchText: '', tags: [] })}
+                        className="mt-2"
+                      >
+                        Clear Filters
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <AnimatePresence mode="popLayout">
+                        {filteredTasks.map((task) => (
+                          <EnhancedTaskItem
+                            key={task.id}
+                            task={task}
+                            onToggle={toggleTask}
+                            onDelete={deleteTask}
+                            onStartTimer={startTimer}
+                            onStopTimer={stopTimer}
+                            onEdit={editTask}
+                          />
+                        ))}
+                      </AnimatePresence>
+                      
+                      {filteredTasks.length === 0 && tasks.length === 0 && <EmptyState />}
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

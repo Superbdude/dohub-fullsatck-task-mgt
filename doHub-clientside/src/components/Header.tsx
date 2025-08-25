@@ -18,7 +18,7 @@ export function Header() {
 
   return (
     <motion.header
-      className="flex items-center justify-between p-6 bg-surface-elevated border-b border-border"
+      className="flex items-center justify-between p-4 md:p-6 bg-surface-elevated border-b border-border"
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
@@ -28,7 +28,7 @@ export function Header() {
         whileHover={{ scale: 1.02 }}
       >
         <motion.div
-          className="w-10 h-10 bg-gradient-accent rounded-lg flex items-center justify-center shadow-glow"
+          className="w-8 h-8 md:w-10 md:h-10 bg-gradient-accent rounded-lg flex items-center justify-center shadow-glow"
           animate={{
             rotate: [0, 5, -5, 0],
           }}
@@ -41,8 +41,8 @@ export function Header() {
           <img src="/favicon.png" alt="pi" />
         </motion.div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">doHub</h1>
-          <p className="text-sm text-muted-foreground">Get things done with style</p>
+          <h1 className="text-xl md:text-2xl font-bold text-foreground">doHub</h1>
+          <p className="text-xs md:text-sm text-muted-foreground">Get things done with style</p>
         </div>
       </motion.div>
       

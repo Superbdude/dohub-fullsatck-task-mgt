@@ -2,6 +2,15 @@ import { API_BASE_URL } from '@/config/environment';
 import { Task, CreateTaskRequest, UpdateTaskRequest, TaskStats } from '@/types/task';
 import AuthService from './auth';
 
+// Polyfill for AbortSignal.timeout if not available
+if (typeof AbortSignal !== 'undefined' && !AbortSignal.timeout) {
+  AbortSignal.timeout = function(ms: number) {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), ms);
+    return controller.signal;
+  };
+}
+
 class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -12,7 +21,21 @@ class ApiError extends Error {
 const handleResponse = async (response: Response) => {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, errorData.message || `HTTP error! status: ${response.status}`);
+    // Handle validation errors from express-validator
+    if (errorData.errors && Array.isArray(errorData.errors)) {
+      const validationErrors = errorData.errors.map((err: any) =>
+        `${err.msg}${err.path ? ` (${err.path})` : ''}`
+      ).join(', ');
+      
+      throw new ApiError(response.status,
+        errorData.message ? `${errorData.message}: ${validationErrors}` : validationErrors
+      );
+    }
+    
+    const errorMessage = errorData.message ||
+                        errorData.error ||
+                        `HTTP error! status: ${response.status}`;
+    throw new ApiError(response.status, errorMessage);
   }
   
   const contentType = response.headers.get('content-type');
@@ -22,48 +45,128 @@ const handleResponse = async (response: Response) => {
   return response.text();
 };
 
+// Retry mechanism for network requests
+const withRetry = async <T>(
+  requestFn: () => Promise<T>,
+  maxRetries = 3,
+  baseDelay = 1000
+): Promise<T> => {
+  let lastError: Error;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await requestFn();
+    } catch (error) {
+      lastError = error as Error;
+      
+      // Don't retry on 4xx errors (client errors)
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        break;
+      }
+      
+      // Exponential backoff
+      if (attempt < maxRetries) {
+        const delay = baseDelay * Math.pow(2, attempt - 1);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  
+  throw lastError!;
+};
+
 const apiClient = {
   async get<T>(url: string): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`, {
-      headers: {
-        ...AuthService.getAuthHeaders(),
-      },
+    return withRetry(async () => {
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        headers: {
+          ...AuthService.getAuthHeaders(),
+        },
+        // Add timeout and better error handling
+        signal: AbortSignal.timeout?.(10000) || (() => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), 10000);
+          return controller.signal;
+        })(),
+      });
+      
+      // Handle network errors
+      if (!response) {
+        throw new ApiError(0, 'Network error: Failed to fetch');
+      }
+      
+      return handleResponse(response);
     });
-    return handleResponse(response);
   },
 
   async post<T>(url: string, data?: any): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...AuthService.getAuthHeaders(),
-      },
-      body: data ? JSON.stringify(data) : undefined,
+    return withRetry(async () => {
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...AuthService.getAuthHeaders(),
+        },
+        body: data ? JSON.stringify(data) : undefined,
+        signal: AbortSignal.timeout?.(15000) || (() => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), 15000);
+          return controller.signal;
+        })(),
+      });
+      
+      if (!response) {
+        throw new ApiError(0, 'Network error: Failed to fetch');
+      }
+      
+      return handleResponse(response);
     });
-    return handleResponse(response);
   },
 
   async put<T>(url: string, data?: any): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        ...AuthService.getAuthHeaders(),
-      },
-      body: data ? JSON.stringify(data) : undefined,
+    return withRetry(async () => {
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...AuthService.getAuthHeaders(),
+        },
+        body: data ? JSON.stringify(data) : undefined,
+        signal: AbortSignal.timeout?.(15000) || (() => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), 15000);
+          return controller.signal;
+        })(),
+      });
+      
+      if (!response) {
+        throw new ApiError(0, 'Network error: Failed to fetch');
+      }
+      
+      return handleResponse(response);
     });
-    return handleResponse(response);
   },
 
   async delete<T>(url: string): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`, {
-      method: 'DELETE',
-      headers: {
-        ...AuthService.getAuthHeaders(),
-      },
+    return withRetry(async () => {
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        method: 'DELETE',
+        headers: {
+          ...AuthService.getAuthHeaders(),
+        },
+        signal: AbortSignal.timeout?.(10000) || (() => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), 10000);
+          return controller.signal;
+        })(),
+      });
+      
+      if (!response) {
+        throw new ApiError(0, 'Network error: Failed to fetch');
+      }
+      
+      return handleResponse(response);
     });
-    return handleResponse(response);
   },
 };
 

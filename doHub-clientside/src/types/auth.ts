@@ -11,10 +11,13 @@ export interface User {
 export interface AuthResponse {
   success: boolean;
   message: string;
-  data: {
+  data?: {
     user: User;
     token: string;
   };
+  errors?: any[];
+  error?: string;
+  validationErrors?: any[];
 }
 
 export interface LoginRequest {

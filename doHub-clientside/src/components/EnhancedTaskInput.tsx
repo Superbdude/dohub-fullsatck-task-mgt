@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar as CalendarComponent } from "@/components/ui/calendar"
-import { Task } from "@/components/TaskItem"
+import { Task } from "@/types/task"
 
 interface EnhancedTaskInputProps {
   onAddTask: (taskData: Partial<Task> & { text: string }) => void
@@ -60,7 +60,10 @@ export function EnhancedTaskInput({ onAddTask }: EnhancedTaskInputProps) {
         estimatedTime: estimatedTime ? parseInt(estimatedTime) : undefined,
         tags,
         isRecurring,
-        recurringPattern: isRecurring ? recurringPattern : undefined,
+        recurringPattern: isRecurring ? {
+          frequency: recurringPattern,
+          interval: 1,
+        } : undefined,
         notes: notes.trim() || undefined,
       })
       
@@ -153,7 +156,7 @@ export function EnhancedTaskInput({ onAddTask }: EnhancedTaskInputProps) {
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="bg-white dark:bg-gray-800">
                     {priorities.map((p) => (
                       <SelectItem key={p.value} value={p.value}>
                         <div className="flex items-center gap-2">
@@ -176,7 +179,7 @@ export function EnhancedTaskInput({ onAddTask }: EnhancedTaskInputProps) {
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="bg-white dark:bg-gray-800">
                     {categories.map((cat) => (
                       <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                     ))}
@@ -196,13 +199,13 @@ export function EnhancedTaskInput({ onAddTask }: EnhancedTaskInputProps) {
                       {dueDate ? dueDate.toLocaleDateString() : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
+                  <PopoverContent className="w-auto p-0 bg-white dark:bg-gray-800">
                     <CalendarComponent
                       mode="single"
                       selected={dueDate}
                       onSelect={setDueDate}
                       initialFocus
-                      className="p-3 pointer-events-auto"
+                      className="p-3"
                     />
                   </PopoverContent>
                 </Popover>
@@ -235,13 +238,15 @@ export function EnhancedTaskInput({ onAddTask }: EnhancedTaskInputProps) {
                     checked={isRecurring}
                     onChange={(e) => setIsRecurring(e.target.checked)}
                     className="rounded"
+                    aria-label="Recurring task"
+                    title="Recurring task"
                   />
                   {isRecurring && (
                     <Select value={recurringPattern} onValueChange={(value: 'daily' | 'weekly' | 'monthly') => setRecurringPattern(value)}>
                       <SelectTrigger className="flex-1">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="bg-white dark:bg-gray-800">
                         <SelectItem value="daily">Daily</SelectItem>
                         <SelectItem value="weekly">Weekly</SelectItem>
                         <SelectItem value="monthly">Monthly</SelectItem>

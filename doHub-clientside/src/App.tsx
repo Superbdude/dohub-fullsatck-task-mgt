@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthWrapper } from "@/components/AuthWrapper";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/EnhancedIndex";
 import NotFound from "./pages/NotFound";
 
@@ -19,9 +20,11 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={
-              <AuthWrapper>
-                <Index />
-              </AuthWrapper>
+              <ErrorBoundary>
+                <AuthWrapper>
+                  <Index />
+                </AuthWrapper>
+              </ErrorBoundary>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

@@ -67,10 +67,34 @@ const register = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Register error:', error);
+    console.error('🔴 Registration Error:', error);
+    
+    // Handle specific MongoDB errors
+    if (error.name === 'MongoError' && error.code === 11000) {
+      // Duplicate key error (username or email already exists)
+      const field = Object.keys(error.keyPattern)[0];
+      return res.status(409).json({
+        success: false,
+        message: `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`,
+        error: `${field}_exists`
+      });
+    }
+    
+    if (error.name === 'ValidationError') {
+      // Mongoose validation error
+      const errors = Object.values(error.errors).map(err => err.message);
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: errors
+      });
+    }
+    
+    // Generic server error
     res.status(500).json({
       success: false,
-      message: 'Server error during registration'
+      message: 'Internal server error during registration',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 };
@@ -146,10 +170,22 @@ const login = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('🔴 Login Error:', error);
+    
+    // Handle specific errors
+    if (error.name === 'MongoNetworkError') {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please try again later.',
+        error: 'database_unavailable'
+      });
+    }
+    
+    // Generic server error
     res.status(500).json({
       success: false,
-      message: 'Server error during login'
+      message: 'Internal server error during login',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 };

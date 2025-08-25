@@ -17,28 +17,70 @@ class AuthService {
       token,
       timestamp: Date.now()
     };
-    localStorage.setItem(this.AUTH_STORAGE_KEY, JSON.stringify(authData));
+    
+    try {
+      localStorage.setItem(this.AUTH_STORAGE_KEY, JSON.stringify(authData));
+    } catch (error) {
+      console.warn('Failed to store auth data in localStorage:', error);
+      // Fallback: Try sessionStorage if localStorage fails
+      try {
+        sessionStorage.setItem(this.AUTH_STORAGE_KEY, JSON.stringify(authData));
+      } catch (fallbackError) {
+        console.error('Failed to store auth data in sessionStorage too:', fallbackError);
+      }
+    }
   }
 
   // Get auth data from localStorage
   private static getAuthData(): { user: User; token: string; timestamp: number } | null {
     try {
-      const authData = localStorage.getItem(this.AUTH_STORAGE_KEY);
+      // Try localStorage first
+      let authData = localStorage.getItem(this.AUTH_STORAGE_KEY);
+      
+      // If not found in localStorage, try sessionStorage
+      if (!authData) {
+        authData = sessionStorage.getItem(this.AUTH_STORAGE_KEY);
+      }
+      
       return authData ? JSON.parse(authData) : null;
-    } catch {
+    } catch (error) {
+      console.warn('Error reading auth data from storage:', error);
       return null;
     }
   }
 
   // Clear auth data from localStorage
   private static clearAuthData(): void {
-    localStorage.removeItem(this.AUTH_STORAGE_KEY);
+    try {
+      localStorage.removeItem(this.AUTH_STORAGE_KEY);
+      sessionStorage.removeItem(this.AUTH_STORAGE_KEY);
+    } catch (error) {
+      console.warn('Error clearing auth data from storage:', error);
+    }
   }
 
   // Check if token is expired (valid for 7 days)
   private static isTokenValid(timestamp: number): boolean {
     const tokenLifetime = 7 * 24 * 60 * 60 * 1000; // 7 days
-    return Date.now() - timestamp < tokenLifetime;
+    
+    // Safely handle Date.now() and timestamp comparison
+    try {
+      const currentTime = typeof Date.now === 'function' ? Date.now() : new Date().getTime();
+      
+      // Handle potential timestamp format issues
+      const parsedTimestamp = typeof timestamp === 'number' && !isNaN(timestamp)
+        ? timestamp
+        : new Date(timestamp).getTime();
+        
+      if (isNaN(parsedTimestamp)) {
+        return false;
+      }
+      
+      return currentTime - parsedTimestamp < tokenLifetime;
+    } catch (error) {
+      console.warn('Error validating token timestamp:', error);
+      return false;
+    }
   }
 
   // Get current authentication state
@@ -67,24 +109,214 @@ class AuthService {
 
   // Register new user
   static async register(data: RegisterRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/register', data);
-    
-    if (response.success) {
-      this.setAuthData(response.data.user, response.data.token);
+    try {
+      const response = await apiClient.post<AuthResponse>('/auth/register', data);
+      
+      if (response.success && response.data) {
+        this.setAuthData(response.data.user, response.data.token);
+      }
+      
+      return response;
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      
+      // Handle network/connection errors
+      if (error.message?.includes('Network Error') || error.code === 'NETWORK_ERROR') {
+        return {
+          success: false,
+          message: 'Network connection failed. Please check your internet connection and try again.',
+          error: 'network_error'
+        };
+      }
+      
+      // Handle timeout errors
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        return {
+          success: false,
+          message: 'Request timed out. Please try again.',
+          error: 'timeout_error'
+        };
+      }
+      
+      // Handle server validation errors
+      if (error.response?.data?.success === false) {
+        const serverResponse = error.response.data;
+        
+        // Handle specific server error types
+        if (serverResponse.error === 'username_exists' || serverResponse.error === 'email_exists') {
+          return {
+            success: false,
+            message: serverResponse.message,
+            error: serverResponse.error,
+            validationErrors: serverResponse.errors
+          };
+        }
+        
+        if (serverResponse.error === 'validation_error') {
+          return {
+            success: false,
+            message: serverResponse.message,
+            error: 'validation_error',
+            validationErrors: serverResponse.errors
+          };
+        }
+        
+        // Handle database connectivity issues
+        if (serverResponse.error === 'database_unavailable') {
+          return {
+            success: false,
+            message: 'Service temporarily unavailable. Please try again in a few moments.',
+            error: 'service_unavailable'
+          };
+        }
+        
+        return {
+          success: false,
+          message: serverResponse.message || 'Registration failed',
+          error: serverResponse.error,
+          validationErrors: serverResponse.errors
+        };
+      }
+      
+      // Handle generic HTTP errors
+      if (error.response?.status) {
+        switch (error.response.status) {
+          case 409:
+            return {
+              success: false,
+              message: 'User already exists with this email or username',
+              error: 'user_exists'
+            };
+          case 400:
+            return {
+              success: false,
+              message: 'Invalid registration data. Please check your inputs.',
+              error: 'invalid_data'
+            };
+          case 503:
+            return {
+              success: false,
+              message: 'Service unavailable. Please try again later.',
+              error: 'service_unavailable'
+            };
+          default:
+            return {
+              success: false,
+              message: 'Registration failed. Please try again.',
+              error: 'unknown_error'
+            };
+        }
+      }
+      
+      // Fallback for unknown errors
+      return {
+        success: false,
+        message: 'An unexpected error occurred during registration. Please try again.',
+        error: 'unexpected_error'
+      };
     }
-    
-    return response;
   }
 
   // Login user
   static async login(data: LoginRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/login', data);
-    
-    if (response.success) {
-      this.setAuthData(response.data.user, response.data.token);
+    try {
+      const response = await apiClient.post<AuthResponse>('/auth/login', data);
+      
+      if (response.success && response.data) {
+        this.setAuthData(response.data.user, response.data.token);
+      }
+      
+      return response;
+    } catch (error: any) {
+      console.error('Login error:', error);
+      
+      // Handle network/connection errors
+      if (error.message?.includes('Network Error') || error.code === 'NETWORK_ERROR') {
+        return {
+          success: false,
+          message: 'Network connection failed. Please check your internet connection and try again.',
+          error: 'network_error'
+        };
+      }
+      
+      // Handle timeout errors
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        return {
+          success: false,
+          message: 'Request timed out. Please try again.',
+          error: 'timeout_error'
+        };
+      }
+      
+      // Handle server validation errors
+      if (error.response?.data?.success === false) {
+        const serverResponse = error.response.data;
+        
+        // Handle specific server error types
+        if (serverResponse.message?.includes('Invalid email or password')) {
+          return {
+            success: false,
+            message: 'Invalid email or password. Please try again.',
+            error: 'invalid_credentials'
+          };
+        }
+        
+        if (serverResponse.message?.includes('Account is deactivated')) {
+          return {
+            success: false,
+            message: 'Your account has been deactivated. Please contact support.',
+            error: 'account_deactivated'
+          };
+        }
+        
+        // Handle database connectivity issues
+        if (serverResponse.error === 'database_unavailable') {
+          return {
+            success: false,
+            message: 'Service temporarily unavailable. Please try again in a few moments.',
+            error: 'service_unavailable'
+          };
+        }
+        
+        return {
+          success: false,
+          message: serverResponse.message || 'Login failed',
+          error: serverResponse.error,
+          validationErrors: serverResponse.errors
+        };
+      }
+      
+      // Handle generic HTTP errors
+      if (error.response?.status) {
+        switch (error.response.status) {
+          case 401:
+            return {
+              success: false,
+              message: 'Invalid email or password. Please try again.',
+              error: 'invalid_credentials'
+            };
+          case 503:
+            return {
+              success: false,
+              message: 'Service unavailable. Please try again later.',
+              error: 'service_unavailable'
+            };
+          default:
+            return {
+              success: false,
+              message: 'Login failed. Please try again.',
+              error: 'unknown_error'
+            };
+        }
+      }
+      
+      // Fallback for unknown errors极速客户端
+      return {
+        success: false,
+        message: 'An unexpected error occurred during login. Please try again.',
+        error: 'unexpected_error'
+      };
     }
-    
-    return response;
   }
 
   // Logout user
